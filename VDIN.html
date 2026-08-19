@@ -160,6 +160,14 @@
   .totals .box input{width:100px;margin-top:5px;}
 
   .actions-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);position:sticky;bottom:12px;box-shadow:var(--shadow-md);backdrop-filter:blur(6px);}
+  .batch-bar{padding:12px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;}
+  .batch-bar-label{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;}
+  .batch-chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .batch-chip{display:flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:5px 8px 5px 12px;font-size:12.5px;cursor:pointer;}
+  .batch-chip:hover{border-color:var(--primary);}
+  .batch-chip .x{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--surface);color:var(--muted);font-size:12px;line-height:1;}
+  .batch-chip .x:hover{background:#e5484d;color:#fff;}
+  .batch-bar #batchHint{margin-top:8px;}
   .actions-bar .divider{width:1px;height:26px;background:var(--border);margin:0 2px;flex:none;}
   button.ghost{background:transparent;border-color:var(--border);color:var(--muted);box-shadow:none;font-weight:500;}
   button.ghost:hover{background:var(--surface-2);color:var(--text);box-shadow:none;transform:translateY(-1px);}
@@ -460,9 +468,20 @@
   </div>
 </div>
 
+<div class="batch-bar" id="batchBar">
+  <div class="batch-bar-label">Batch <span id="batchCount">(0)</span></div>
+  <div class="batch-chips" id="batchChips"></div>
+  <div class="muted-note" id="batchHint">Click "+ Add to Batch" below to save this invoice and start the next one. Saved invoices appear here — click one to bring it back for editing.</div>
+</div>
+
 <div class="actions-bar">
   <button class="success" id="btnGenerate">Generate JSON</button>
   <button class="primary" id="btnPrintInvoice">🖨️ Print</button>
+  <span class="divider"></span>
+  <button class="primary" id="btnAddToBatch">+ Add to Batch</button>
+  <button class="success" id="btnGenerateBatch">Generate All JSON <span id="batchCountA">(0)</span></button>
+  <button class="primary" id="btnPrintBatch">🖨️ Print All <span id="batchCountB">(0)</span></button>
+  <button class="ghost" id="btnClearBatch">Clear Batch</button>
   <span class="divider"></span>
   <button class="ghost" id="btnLoadSample">Load sample invoice</button>
   <button class="ghost" id="btnReset">Reset</button>
@@ -2878,6 +2897,222 @@ function saveDraft() {
 let draftSaveTimer = null;
 function scheduleDraftSave() { clearTimeout(draftSaveTimer); draftSaveTimer = setTimeout(saveDraft, 400); }
 
+// ---------- batch mode (multiple invoices in one session) ----------
+// A "batch" is a list of fully-independent invoice snapshots — unlike the
+// single autosaved draft, each snapshot captures EVERYTHING for that one
+// invoice (seller, buyer, items, settings), since it needs to be able to
+// faithfully reproduce that exact invoice later, in any order, regardless
+// of what's currently in the live form. Snapshots are applied by
+// temporarily loading them into the real form and reusing the existing
+// single-invoice functions (buildInvoiceJson, buildPrintableInvoiceHtml,
+// validateAll) unchanged, then restoring whatever was there before —
+// this avoids duplicating any calculation/validation logic for batch mode.
+const BATCH_KEY = "einvoice_batch_v1";
+const BATCH_SNAPSHOT_FIELD_IDS = [...DRAFT_FIELD_IDS,
+  "SGstin", "SLglNm", "STrdNm", "SAddr1", "SAddr2", "SLoc", "SPin", "SState", "SPh", "SEm",
+  "BGstin", "BLglNm", "BTrdNm", "BAddr1", "BAddr2", "BLoc", "BPin", "BPos", "BState", "BPh", "BEm", "buyerSearch"
+];
+
+function loadBatch() {
+  try { return JSON.parse(localStorage.getItem(BATCH_KEY)) || []; } catch (e) { return []; }
+}
+function saveBatch(list) {
+  try { localStorage.setItem(BATCH_KEY, JSON.stringify(list)); } catch (e) { /* storage full — ignore */ }
+}
+let batch = loadBatch();
+
+function collectBatchSnapshot() {
+  const fields = {};
+  BATCH_SNAPSHOT_FIELD_IDS.forEach((id) => { const el = $(id); if (el) fields[id] = el.value; });
+  const checks = {};
+  DRAFT_CHECK_IDS.forEach((id) => { const el = $(id); if (el) checks[id] = el.checked; });
+  const items = [...document.querySelectorAll("#itemsBody tr")].map((tr) => {
+    const o = {};
+    ITEM_FIELD_CLASSES.forEach((c) => { const el = tr.querySelector("." + c); if (el) o[c] = el.value; });
+    return o;
+  });
+  return { fields, checks, items, companyId: $("companyToggle").dataset.selected || "" };
+}
+
+function applyBatchSnapshot(snap) {
+  // Select the company first so its profile fills the seller fields with
+  // sensible defaults, then immediately overwrite with the snapshot's exact
+  // saved values — this reproduces that invoice faithfully even if the
+  // company profile has since changed, rather than silently using today's
+  // profile data for a historical invoice.
+  if (snap.companyId) {
+    COMPANY_TOGGLE_IDS.forEach((wid) => {
+      const w = $(wid);
+      if (!w) return;
+      w.dataset.selected = snap.companyId;
+      [...w.children].forEach((el) => el.classList && el.classList.toggle("active", el.dataset.id === snap.companyId));
+    });
+  }
+  Object.entries(snap.fields || {}).forEach(([id, v]) => { const el = $(id); if (el) el.value = v; });
+  Object.entries(snap.checks || {}).forEach(([id, v]) => { const el = $(id); if (el) el.checked = v; });
+  applySettings();
+  $("itemsBody").innerHTML = "";
+  itemCounter = 0;
+  (snap.items || []).forEach((o) => {
+    addItemRow();
+    const tr = $("itemsBody").lastElementChild;
+    ITEM_FIELD_CLASSES.forEach((c) => { const el = tr.querySelector("." + c); if (el && o[c] !== undefined) el.value = o[c]; });
+    recalcItemRow(tr);
+  });
+  recalcAllTotals();
+}
+
+function batchEntryLabel() {
+  const docNo = $("DocNo").value.trim() || "(no doc no)";
+  const buyer = ($("BLglNm").value || $("buyerSearch").value || "Buyer").trim();
+  return `${docNo} — ${buyer}`;
+}
+
+function renderBatchBar() {
+  $("batchCount").textContent = `(${batch.length})`;
+  $("batchCountA").textContent = `(${batch.length})`;
+  $("batchCountB").textContent = `(${batch.length})`;
+  const chips = $("batchChips");
+  chips.innerHTML = "";
+  batch.forEach((entry) => {
+    const chip = document.createElement("div");
+    chip.className = "batch-chip";
+    const label = document.createElement("span");
+    label.textContent = entry.label;
+    label.title = "Click to bring this invoice back into the form for editing";
+    label.addEventListener("click", () => editBatchEntry(entry.id));
+    const x = document.createElement("span");
+    x.className = "x";
+    x.textContent = "✕";
+    x.title = "Remove from batch";
+    x.addEventListener("click", (e) => { e.stopPropagation(); removeBatchEntry(entry.id); });
+    chip.appendChild(label);
+    chip.appendChild(x);
+    chips.appendChild(chip);
+  });
+  $("batchHint").style.display = batch.length === 0 ? "block" : "none";
+}
+
+function resetInvoiceForm() {
+  clearDraft();
+  $("itemsBody").innerHTML = "";
+  itemCounter = 0;
+  ["BGstin", "BLglNm", "BTrdNm", "BAddr1", "BAddr2", "BLoc", "BPin", "BPh", "BEm"].forEach((id) => $(id).value = "");
+  $("BPos").value = ""; $("BState").value = ""; $("buyerSearch").value = "";
+  $("pDelivery").value = "";
+  $("pTerms").value = "";
+  // Dispatch / Shipping
+  ["DName", "DAddr1", "DAddr2", "DLoc", "DPin", "ShGstin", "ShLglNm", "ShTrdNm", "ShAddr1", "ShAddr2", "ShLoc", "ShPin"].forEach((id) => $(id).value = "");
+  $("DState").value = ""; $("ShState").value = "";
+  // Export details
+  ["ShipBNo", "ShipBDt", "Port"].forEach((id) => $(id).value = "");
+  $("RefClm").value = ""; $("ForCur").value = ""; $("CntCode").value = ""; $("ExpDuty").value = "0";
+  // E-way bill
+  ["TransId", "TransName", "TransDistance", "TransDocNo", "TransDocDt", "VehNo"].forEach((id) => $(id).value = "");
+  $("TransMode").value = ""; $("VehType").value = "";
+  // Reverse charge / e-commerce GSTIN
+  $("RegRev").value = ""; $("EcmGstin").value = "";
+  // Discount / other charges / round-off (and its auto-round highlight)
+  $("valDiscount").value = "0"; $("valOthChrg").value = "0"; $("valRoundOff").value = "0";
+  clearAutoRoundActive();
+  $("DocNo").value = suggestNextDocNo();
+  $("DocDt").value = fmtDateToday();
+  syncDueDateWithTerms();
+  addItemRow();
+  recalcAllTotals();
+}
+
+function addToBatch() {
+  const errors = validateAll();
+  if (!showErrors(errors)) {
+    if ($("errorBox").scrollIntoView) $("errorBox").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  batch.push({ id: Date.now() + Math.random(), label: batchEntryLabel(), snapshot: collectBatchSnapshot() });
+  saveBatch(batch);
+  renderBatchBar();
+  localStorage.setItem(DOCNO_KEY, $("DocNo").value.trim());
+  resetInvoiceForm();
+  $("statusMsg").textContent = `Added to batch — ${batch.length} invoice(s) saved. Fill in the next one.`;
+}
+
+function editBatchEntry(id) {
+  const idx = batch.findIndex((e) => e.id === id);
+  if (idx < 0) return;
+  const entry = batch[idx];
+  batch.splice(idx, 1);
+  saveBatch(batch);
+  renderBatchBar();
+  applyBatchSnapshot(entry.snapshot);
+  $("statusMsg").textContent = `Editing "${entry.label}" — click "+ Add to Batch" again when done to save it back.`;
+}
+
+function removeBatchEntry(id) {
+  batch = batch.filter((e) => e.id !== id);
+  saveBatch(batch);
+  renderBatchBar();
+}
+
+function clearBatch() {
+  if (batch.length === 0) return;
+  if (!confirm(`Clear all ${batch.length} saved invoice(s) from the batch? This can't be undone.`)) return;
+  batch = [];
+  saveBatch(batch);
+  renderBatchBar();
+}
+
+// Runs fn once per batch entry with that entry's data loaded into the live
+// form, then restores whatever was in the form before — so batch actions
+// never lose in-progress work on the invoice currently being edited.
+function withEachBatchEntry(fn) {
+  const restoreSnap = collectBatchSnapshot();
+  batch.forEach((entry) => { applyBatchSnapshot(entry.snapshot); fn(entry); });
+  applyBatchSnapshot(restoreSnap);
+}
+
+function generateBatchJson() {
+  if (batch.length === 0) { alert("Add at least one invoice to the batch first."); return; }
+  const invoices = [];
+  withEachBatchEntry((entry) => {
+    invoices.push(buildInvoiceJson());
+    addHistoryEntry(invoices[invoices.length - 1]);
+  });
+  const blob = new Blob([JSON.stringify(invoices, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `einvoice_batch_${batch.length}_${fmtDateToday().replace(/\//g, "-")}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  $("statusMsg").textContent = `Downloaded ${invoices.length} invoice(s) in one JSON file.`;
+  pulseSuccess($("btnGenerateBatch"));
+}
+
+function printAllBatch() {
+  if (batch.length === 0) { alert("Add at least one invoice to the batch first."); return; }
+  let styles = "";
+  const bodies = [];
+  withEachBatchEntry((entry, i) => {
+    const html = buildPrintableInvoiceHtml(false);
+    const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+    const bodyMatch = html.match(/<body>([\s\S]*?)<\/body>/);
+    if (!styles && styleMatch) styles = styleMatch[1];
+    bodies.push(`<div${bodies.length > 0 ? ' style="page-break-before:always;"' : ""}>${bodyMatch ? bodyMatch[1] : ""}</div>`);
+  });
+  const combined = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Batch Invoices (${batch.length})</title><style>${styles}</style></head><body>${bodies.join("")}</body></html>`;
+  const w = window.open("", "_blank");
+  if (!w) { alert("Please allow pop-ups for this page to print the invoices."); return; }
+  w.document.open();
+  w.document.write(combined);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { try { w.print(); } catch (e) { /* ignore */ } }, 300);
+  pulseSuccess($("btnPrintBatch"));
+}
+
+
 function restoreDraft() {
   let draft;
   try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch (e) { return false; }
@@ -3724,34 +3959,14 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnDoPdf").addEventListener("click", () => { generatePdfDirect(printChoiceIsProforma); });
   $("btnPrintChoiceCancel").addEventListener("click", hidePrintChoice);
   $("btnLoadSample").addEventListener("click", () => { loadSampleInvoice(); saveDraft(); });
+  $("btnAddToBatch").addEventListener("click", addToBatch);
+  $("btnGenerateBatch").addEventListener("click", generateBatchJson);
+  $("btnPrintBatch").addEventListener("click", printAllBatch);
+  $("btnClearBatch").addEventListener("click", clearBatch);
+  renderBatchBar();
   $("btnReset").addEventListener("click", () => {
     if (!confirm("Start a new invoice? This clears the buyer, items, and all other invoice details (your seller/company profile and settings stay as they are).")) return;
-    clearDraft();
-    $("itemsBody").innerHTML = "";
-    itemCounter = 0;
-    ["BGstin", "BLglNm", "BTrdNm", "BAddr1", "BAddr2", "BLoc", "BPin", "BPh", "BEm"].forEach((id) => $(id).value = "");
-    $("BPos").value = ""; $("BState").value = ""; $("buyerSearch").value = "";
-    $("pDelivery").value = "";
-    $("pTerms").value = "";
-    // Dispatch / Shipping
-    ["DName", "DAddr1", "DAddr2", "DLoc", "DPin", "ShGstin", "ShLglNm", "ShTrdNm", "ShAddr1", "ShAddr2", "ShLoc", "ShPin"].forEach((id) => $(id).value = "");
-    $("DState").value = ""; $("ShState").value = "";
-    // Export details
-    ["ShipBNo", "ShipBDt", "Port"].forEach((id) => $(id).value = "");
-    $("RefClm").value = ""; $("ForCur").value = ""; $("CntCode").value = ""; $("ExpDuty").value = "0";
-    // E-way bill
-    ["TransId", "TransName", "TransDistance", "TransDocNo", "TransDocDt", "VehNo"].forEach((id) => $(id).value = "");
-    $("TransMode").value = ""; $("VehType").value = "";
-    // Reverse charge / e-commerce GSTIN
-    $("RegRev").value = ""; $("EcmGstin").value = "";
-    // Discount / other charges / round-off (and its auto-round highlight)
-    $("valDiscount").value = "0"; $("valOthChrg").value = "0"; $("valRoundOff").value = "0";
-    clearAutoRoundActive();
-    $("DocNo").value = suggestNextDocNo();
-    $("DocDt").value = fmtDateToday();
-    syncDueDateWithTerms();
-    addItemRow();
-    recalcAllTotals();
+    resetInvoiceForm();
     $("statusMsg").textContent = "Ready for a new invoice.";
   });
 
