@@ -1472,6 +1472,21 @@ const BUYER_SEED_DISMISSED_KEY = "einvoice_buyers_seed_dismissed_v1";
 // the user has since deliberately deleted that buyer.
 const SEED_BUYERS = [
   {
+    id: "shree_hari_exports",
+    name: "Shree Hari Exports",
+    gstin: "27ADHFS0061P1ZP",
+    legalName: "SHREE HARI EXPORTS",
+    tradeName: "SHREE HARI EXPORTS",
+    pos: "27",
+    addr1: "B20/303, Kshitija CHS Ltd",
+    addr2: "Shantinagar, Mira Road",
+    loc: "Thane",
+    pin: "401107",
+    state: "27",
+    phone: "",
+    email: ""
+  },
+  {
     id: "constant_diamonds",
     name: "Constant Diamonds",
     gstin: "24AAFCA7996R1ZP",
@@ -2126,6 +2141,16 @@ function loadBuyers() {
   if (gehnaIdx >= 0) {
     const correctedSeed = SEED_BUYERS.find((s) => s.id === "gehna_by_luthra_jewels");
     if (correctedSeed) { list[gehnaIdx] = { ...correctedSeed }; changed = true; }
+  }
+
+  // Same correction for Shree Hari Exports — the GSTIN was originally
+  // mistyped as 27ADFHS0061P1ZP (F/H transposed from the actual
+  // registration certificate) and fails the GSTIN checksum. Correct value,
+  // verified against the checksum algorithm, is 27ADHFS0061P1ZP.
+  const shreeHariIdx = list.findIndex((b) => b.id === "shree_hari_exports" && b.gstin === "27ADFHS0061P1ZP");
+  if (shreeHariIdx >= 0) {
+    const correctedShreeHari = SEED_BUYERS.find((s) => s.id === "shree_hari_exports");
+    if (correctedShreeHari) { list[shreeHariIdx] = { ...correctedShreeHari }; changed = true; }
   }
 
   // De-duplicate: if the same buyer (matched by GSTIN) ended up saved twice
