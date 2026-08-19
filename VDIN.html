@@ -217,7 +217,25 @@
   @media (max-width:900px){
     .app-shell{padding:16px 12px 80px;}
   }
-  @media (max-width:700px){ .header-clock{display:none;} header{justify-content:space-between;} }
+  @media (max-width:700px){
+    .header-clock{display:none;}
+    header{justify-content:space-between;}
+    /* On mobile the header can wrap onto 2-3 lines (company buttons +
+       profile icon), and being sticky then permanently pins that tall
+       block over the top of the screen while scrolling, hiding whatever's
+       underneath. Letting it scroll away like normal content fixes that —
+       the same company switcher is also available inside the Seller
+       Details popup, so losing "always visible" isn't a real loss. */
+    header{position:static;padding:10px 12px;}
+    .company-toggle-btn{padding:8px 14px;font-size:13px;}
+    .profile-icon{width:34px;height:34px;font-size:15px;}
+    /* Same issue for the bottom action bar — with batch mode it now holds
+       up to 10 buttons, which wrap onto several rows and, pinned via
+       position:sticky, would otherwise permanently cover a large chunk of
+       a small screen. */
+    .actions-bar{position:static;}
+    .batch-bar{position:static;}
+  }
 </style>
 </head>
 <body>
@@ -1453,6 +1471,21 @@ const BUYER_SEED_DISMISSED_KEY = "einvoice_buyers_seed_dismissed_v1";
 // written into localStorage the first time this browser sees them, unless
 // the user has since deliberately deleted that buyer.
 const SEED_BUYERS = [
+  {
+    id: "constant_diamonds",
+    name: "Constant Diamonds",
+    gstin: "24AAFCA7996R1ZP",
+    legalName: "CONSTANT DIAMONDS PRIVATE LIMITED",
+    tradeName: "CONSTANT DIAMONDS PVT LTD",
+    pos: "24",
+    addr1: "39, Jeevandeep Society, Singanpore Road",
+    addr2: "Katargam, Surat",
+    loc: "Surat",
+    pin: "395004",
+    state: "24",
+    phone: "",
+    email: ""
+  },
   {
     id: "padma_gems",
     name: "Padma Gems",
