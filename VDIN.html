@@ -173,6 +173,13 @@
   @keyframes spin{to{transform:rotate(360deg);}}
   #statusMsg.pulse{animation:fadeIn .25s ease;}
   .batch-chip:hover{border-color:var(--primary);}
+  .batch-chip.active-tab{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700;}
+  .batch-chip.active-tab .x{background:rgba(255,255,255,.25);color:#fff;}
+  .batch-chip.active-tab .x:hover{background:#e5484d;}
+  .batch-chip-new{display:flex;align-items:center;gap:5px;background:transparent;border:1.5px dashed var(--border);border-radius:999px;padding:5px 14px 5px 12px;font-size:12.5px;cursor:pointer;color:var(--muted);transition:border-color .15s,color .15s;}
+  .batch-chip-new:hover{border-color:var(--primary);color:var(--primary);}
+  .print-icon{vertical-align:-2px;margin-right:2px;}
+  button.ghost.small{padding:3px 10px;font-size:11.5px;border-radius:999px;}
   .batch-chip .x{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--surface);color:var(--muted);font-size:12px;line-height:1;}
   .batch-chip .x:hover{background:#e5484d;color:#fff;}
   .batch-bar #batchHint{margin-top:8px;}
@@ -504,19 +511,14 @@
 </div>
 
 <div class="batch-bar" id="batchBar">
-  <div class="batch-bar-label">Batch <span id="batchCount">(0)</span></div>
+  <div class="batch-bar-label">Invoices <span id="batchCount">(1)</span><button class="ghost small" id="btnClearBatch" style="margin-left:10px;display:none;">Clear all</button></div>
   <div class="batch-chips" id="batchChips"></div>
-  <div class="muted-note" id="batchHint">Click "+ Add to Batch" below to save this invoice and start the next one. Saved invoices appear here — click one to bring it back for editing.</div>
+  <div class="muted-note" id="batchHint">Working on a single invoice. Click "+ New Invoice" to start another — switching between them saves your work automatically.</div>
 </div>
 
 <div class="actions-bar">
-  <button class="success" id="btnGenerate">Generate JSON</button>
-  <button class="primary" id="btnPrintInvoice">🖨️ Print</button>
-  <span class="divider"></span>
-  <button class="primary" id="btnAddToBatch">+ Add to Batch</button>
-  <button class="success" id="btnGenerateBatch">Generate All JSON <span id="batchCountA">(0)</span></button>
-  <button class="primary" id="btnPrintBatch">🖨️ Print All <span id="batchCountB">(0)</span></button>
-  <button class="ghost" id="btnClearBatch">Clear Batch</button>
+  <button class="success" id="btnGenerate">Generate JSON<span id="genCount"></span></button>
+  <button class="primary" id="btnPrintInvoice"><svg class="print-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="15" height="15"><path d="M6 9V2H18V9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 18H4C3.46957 18 2.96086 17.7893 2.58579 17.4142C2.21071 17.0391 2 16.5304 2 16V11C2 10.4696 2.21071 9.96086 2.58579 9.58579C2.96086 9.21071 3.46957 9 4 9H20C20.5304 9 21.0391 9.21071 21.4142 9.58579C21.7893 9.96086 22 10.4696 22 11V16C22 16.5304 21.7893 17.0391 21.4142 17.4142C21.0391 17.7893 20.5304 18 20 18H18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 14H6V22H18V14Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Print<span id="printCount"></span></button>
   <span class="divider"></span>
   <button class="ghost" id="btnLoadSample">Load sample invoice</button>
   <button class="ghost" id="btnReset">Reset</button>
@@ -557,11 +559,32 @@
       <button class="primary" id="btnTypeFinal" style="flex:1;justify-content:center;">Tax Invoice (Final)</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <button class="success" id="btnDoPrint" style="justify-content:center;">🖨️ Print</button>
+      <button class="success" id="btnDoPrint" style="justify-content:center;"><svg class="print-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="15" height="15"><path d="M6 9V2H18V9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 18H4C3.46957 18 2.96086 17.7893 2.58579 17.4142C2.21071 17.0391 2 16.5304 2 16V11C2 10.4696 2.21071 9.96086 2.58579 9.58579C2.96086 9.21071 3.46957 9 4 9H20C20.5304 9 21.0391 9.21071 21.4142 9.58579C21.7893 9.96086 22 10.4696 22 11V16C22 16.5304 21.7893 17.0391 21.4142 17.4142C21.0391 17.7893 20.5304 18 20 18H18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 14H6V22H18V14Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Print</button>
       <button class="primary" id="btnDoPdf" style="justify-content:center;">⬇️ Download PDF</button>
       <button id="btnPrintChoiceCancel" style="justify-content:center;">Cancel</button>
     </div>
     <div id="pdfProgress" class="muted-note" style="margin-top:10px;display:none;"><span class="pdf-spinner"></span>Generating PDF…</div>
+  </div>
+</div>
+
+<!-- JSON GENERATION SUMMARY MODAL (shown when generating more than one invoice) -->
+<div class="modal-overlay hidden" id="jsonSummaryOverlay">
+  <div class="modal" style="width:min(480px,92vw);">
+    <h3 style="margin-bottom:2px;">JSON Ready</h3>
+    <p class="muted-note" style="margin-top:0;" id="jsonSummarySubtitle"></p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;margin:10px 0;">
+      <thead><tr style="border-bottom:1px solid var(--border);">
+        <th style="text-align:left;padding:6px 4px;">Doc No</th>
+        <th style="text-align:left;padding:6px 4px;">Buyer</th>
+        <th style="text-align:right;padding:6px 4px;">Total</th>
+      </tr></thead>
+      <tbody id="jsonSummaryBody"></tbody>
+      <tfoot><tr style="border-top:1.5px solid var(--border);font-weight:700;">
+        <td colspan="2" style="padding:8px 4px;">Grand Total</td>
+        <td style="text-align:right;padding:8px 4px;" id="jsonSummaryGrandTotal"></td>
+      </tr></tfoot>
+    </table>
+    <button class="primary" id="btnJsonSummaryClose" style="width:100%;justify-content:center;">Done</button>
   </div>
 </div>
 
@@ -2655,10 +2678,9 @@ function validateAll() {
   {
     // Catches reusing a Doc No from a past invoice before it ever reaches
     // the GST portal (which will reject it outright) — this previously went
-    // undetected until upload time. Excludes the entry currently being
-    // edited via batch mode (editBatchEntry pulls it back out of History's
-    // reach anyway, but this also covers re-editing the same invoice twice
-    // in one sitting without re-adding to batch in between).
+    // undetected until upload time. Also catches accidentally reusing a
+    // number across two invoices open in different tabs in the same
+    // session, since History is checked fresh at generate/print time.
     const docNo = $("DocNo").value.trim();
     if (docNo) {
       const dup = loadHistory().find((h) => (h.docNo || "").trim().toUpperCase() === docNo.toUpperCase());
@@ -3077,32 +3099,118 @@ function batchEntryLabel() {
   return `${docNo} — ${buyer}`;
 }
 
+// The currently-open invoice, if any tabs have been created. null means
+// "plain single-invoice mode" — no tabs exist yet, and Generate/Print act
+// on the live form directly, exactly like before tabs existed.
+let activeTabId = null;
+
+// Persists whatever's currently in the form back into its own tab slot.
+// Called before switching tabs, generating, or printing — so in-progress
+// edits are never silently lost, and nothing needs an explicit "save".
+function syncActiveTabFromForm() {
+  if (!activeTabId) return;
+  const idx = batch.findIndex((e) => e.id === activeTabId);
+  if (idx < 0) return;
+  batch[idx].snapshot = collectBatchSnapshot();
+  batch[idx].label = batchEntryLabel();
+  saveBatch(batch);
+}
+
+function switchToTab(id) {
+  if (id === activeTabId) return;
+  syncActiveTabFromForm();
+  const entry = batch.find((e) => e.id === id);
+  if (!entry) return;
+  applyBatchSnapshot(entry.snapshot);
+  activeTabId = id;
+  renderBatchBar();
+  setStatus(`Switched to "${entry.label}".`);
+}
+
+function newTab() {
+  // First time tabs are used: whatever's currently in the form — even if
+  // blank or half-filled — becomes Tab 1 as-is. Switching between
+  // in-progress drafts should never demand they be valid yet; validation
+  // only happens at Generate/Print time.
+  if (!activeTabId) {
+    const firstEntry = { id: Date.now() + Math.random(), label: batchEntryLabel(), snapshot: collectBatchSnapshot() };
+    batch.push(firstEntry);
+    activeTabId = firstEntry.id;
+  } else {
+    syncActiveTabFromForm();
+  }
+  resetInvoiceForm();
+  const newEntry = { id: Date.now() + Math.random() + 0.5, label: batchEntryLabel(), snapshot: collectBatchSnapshot() };
+  batch.push(newEntry);
+  activeTabId = newEntry.id;
+  saveBatch(batch);
+  renderBatchBar();
+  setStatus(`New invoice started — ${batch.length} open. Switch tabs anytime; your work saves automatically.`);
+}
+
+function removeTab(id) {
+  const wasActive = id === activeTabId;
+  batch = batch.filter((e) => e.id !== id);
+  saveBatch(batch);
+  if (wasActive) {
+    if (batch.length > 0) {
+      const next = batch[batch.length - 1];
+      applyBatchSnapshot(next.snapshot);
+      activeTabId = next.id;
+    } else {
+      activeTabId = null;
+      resetInvoiceForm();
+    }
+  }
+  renderBatchBar();
+}
+
+function clearAllTabs() {
+  if (batch.length === 0) return;
+  if (!confirm(`Close all ${batch.length} open invoice(s)? This can't be undone.`)) return;
+  batch = [];
+  activeTabId = null;
+  saveBatch(batch);
+  resetInvoiceForm();
+  renderBatchBar();
+}
+
 function renderBatchBar() {
-  $("batchCount").textContent = `(${batch.length})`;
-  $("batchCountA").textContent = `(${batch.length})`;
-  $("batchCountB").textContent = `(${batch.length})`;
+  const displayCount = batch.length > 0 ? batch.length : 1;
+  $("batchCount").textContent = `(${displayCount})`;
+  $("genCount").textContent = batch.length > 1 ? ` (${batch.length})` : "";
+  $("printCount").textContent = batch.length > 1 ? ` (${batch.length})` : "";
+  $("btnClearBatch").style.display = batch.length > 0 ? "inline-flex" : "none";
+
   const chips = $("batchChips");
   chips.innerHTML = "";
   batch.forEach((entry) => {
     const chip = document.createElement("div");
-    chip.className = "batch-chip";
+    chip.className = "batch-chip" + (entry.id === activeTabId ? " active-tab" : "");
     const label = document.createElement("span");
     label.textContent = entry.label;
-    label.title = "Click to bring this invoice back into the form for editing";
-    label.addEventListener("click", () => editBatchEntry(entry.id));
+    label.title = entry.id === activeTabId ? "Currently editing this invoice" : "Switch to this invoice — your current work saves automatically";
+    label.addEventListener("click", () => switchToTab(entry.id));
     const x = document.createElement("span");
     x.className = "x";
     x.textContent = "✕";
-    x.title = "Remove from batch";
+    x.title = "Close this invoice";
     x.addEventListener("click", (e) => {
       e.stopPropagation();
       chip.classList.add("removing");
-      setTimeout(() => removeBatchEntry(entry.id), 140);
+      setTimeout(() => removeTab(entry.id), 140);
     });
     chip.appendChild(label);
     chip.appendChild(x);
     chips.appendChild(chip);
   });
+  const newBtn = document.createElement("button");
+  newBtn.type = "button";
+  newBtn.className = "batch-chip-new";
+  newBtn.textContent = "+ New Invoice";
+  newBtn.addEventListener("click", newTab);
+  chips.appendChild(newBtn);
+
   $("batchHint").style.display = batch.length === 0 ? "block" : "none";
 }
 
@@ -3135,86 +3243,116 @@ function resetInvoiceForm() {
   recalcAllTotals();
 }
 
-function addToBatch() {
-  const errors = validateAll();
-  if (!showErrors(errors)) {
+// Shows what was just packed into a multi-invoice JSON file — Doc No,
+// buyer, and total for each, plus a grand total. Only shown for more than
+// one invoice; a single download stays exactly as quiet as before.
+function showJsonSummary(invoices) {
+  const body = $("jsonSummaryBody");
+  body.innerHTML = "";
+  let grand = 0;
+  invoices.forEach((inv) => {
+    const total = (inv.ValDtls && inv.ValDtls.TotInvVal) || 0;
+    grand += total;
+    const tr = document.createElement("tr");
+    tr.style.borderBottom = "1px solid var(--border)";
+    tr.innerHTML = `<td style="padding:6px 4px;">${escapeHtml(inv.DocDtls.No)}</td><td style="padding:6px 4px;">${escapeHtml(inv.BuyerDtls.TrdNm || inv.BuyerDtls.LglNm || "")}</td><td style="text-align:right;padding:6px 4px;">${numAlwaysP(total)}</td>`;
+    body.appendChild(tr);
+  });
+  $("jsonSummaryGrandTotal").textContent = numAlwaysP(grand);
+  $("jsonSummarySubtitle").textContent = `${invoices.length} invoices packed into one JSON file.`;
+  $("jsonSummaryOverlay").classList.remove("hidden");
+}
+
+// One Generate button, aware of how many invoices are actually open:
+// zero/one open tab behaves exactly like the original single-invoice
+// flow; two or more validates every one first (so a mistake on invoice 3
+// can't produce a half-finished download), then bundles them into one
+// JSON array with a summary of what went in.
+function generateInvoices() {
+  syncActiveTabFromForm();
+
+  if (batch.length === 0) {
+    const errors = validateAll();
+    if (!showErrors(errors)) return;
+    const invoice = buildInvoiceJson();
+    downloadJson(invoice);
+    localStorage.setItem(DOCNO_KEY, $("DocNo").value.trim());
+    addHistoryEntry(invoice);
+    setStatus("JSON downloaded.");
+    pulseSuccess($("btnGenerate"));
+    return;
+  }
+
+  const restoreSnap = collectBatchSnapshot();
+  const invoices = [];
+  const labeledErrors = [];
+  batch.forEach((entry) => {
+    applyBatchSnapshot(entry.snapshot);
+    const errors = validateAll();
+    if (errors.length > 0) labeledErrors.push(`${entry.label}: ${errors.join(" / ")}`);
+    else invoices.push(buildInvoiceJson());
+  });
+  const activeEntry = batch.find((e) => e.id === activeTabId);
+  applyBatchSnapshot(activeEntry ? activeEntry.snapshot : restoreSnap);
+
+  // Two tabs in this same session can share a Doc No before either has
+  // reached History (the check inside validateAll only catches reuse
+  // against already-generated invoices) — catch that here too, since
+  // bundling duplicates into one JSON is exactly what the portal rejects.
+  const docNoCounts = {};
+  invoices.forEach((inv) => {
+    const no = (inv.DocDtls.No || "").trim().toUpperCase();
+    docNoCounts[no] = (docNoCounts[no] || 0) + 1;
+  });
+  Object.entries(docNoCounts).forEach(([no, count]) => {
+    if (count > 1) labeledErrors.push(`Document Number "${no}" is used on ${count} of the open invoices — each must be unique.`);
+  });
+
+  if (labeledErrors.length > 0) {
+    showErrors(labeledErrors);
     if ($("errorBox").scrollIntoView) $("errorBox").scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
-  batch.push({ id: Date.now() + Math.random(), label: batchEntryLabel(), snapshot: collectBatchSnapshot() });
-  saveBatch(batch);
-  renderBatchBar();
-  localStorage.setItem(DOCNO_KEY, $("DocNo").value.trim());
-  resetInvoiceForm();
-  setStatus(`Added to batch — ${batch.length} invoice(s) saved. Fill in the next one.`);
-}
 
-function editBatchEntry(id) {
-  const idx = batch.findIndex((e) => e.id === id);
-  if (idx < 0) return;
-  const entry = batch[idx];
-  batch.splice(idx, 1);
-  saveBatch(batch);
-  renderBatchBar();
-  applyBatchSnapshot(entry.snapshot);
-  setStatus(`Editing "${entry.label}" — click "+ Add to Batch" again when done to save it back.`);
-}
-
-function removeBatchEntry(id) {
-  batch = batch.filter((e) => e.id !== id);
-  saveBatch(batch);
-  renderBatchBar();
-}
-
-function clearBatch() {
-  if (batch.length === 0) return;
-  if (!confirm(`Clear all ${batch.length} saved invoice(s) from the batch? This can't be undone.`)) return;
-  batch = [];
-  saveBatch(batch);
-  renderBatchBar();
-}
-
-// Runs fn once per batch entry with that entry's data loaded into the live
-// form, then restores whatever was in the form before — so batch actions
-// never lose in-progress work on the invoice currently being edited.
-function withEachBatchEntry(fn) {
-  const restoreSnap = collectBatchSnapshot();
-  batch.forEach((entry) => { applyBatchSnapshot(entry.snapshot); fn(entry); });
-  applyBatchSnapshot(restoreSnap);
-}
-
-function generateBatchJson() {
-  if (batch.length === 0) { alert("Add at least one invoice to the batch first."); return; }
-  const invoices = [];
-  withEachBatchEntry((entry) => {
-    invoices.push(buildInvoiceJson());
-    addHistoryEntry(invoices[invoices.length - 1]);
-  });
+  invoices.forEach((inv) => addHistoryEntry(inv));
   const blob = new Blob([JSON.stringify(invoices, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `einvoice_batch_${batch.length}_${fmtDateToday().replace(/\//g, "-")}.json`;
+  a.download = `einvoice_${invoices.length}_invoices_${fmtDateToday().replace(/\//g, "-")}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
   setStatus(`Downloaded ${invoices.length} invoice(s) in one JSON file.`);
-  pulseSuccess($("btnGenerateBatch"));
+  pulseSuccess($("btnGenerate"));
+  if (invoices.length > 1) showJsonSummary(invoices);
 }
 
-function printAllBatch() {
-  if (batch.length === 0) { alert("Add at least one invoice to the batch first."); return; }
+// One Print button, same count-aware behavior as Generate — a single open
+// invoice prints exactly as before; multiple open invoices print
+// back-to-back in one combined document, each starting on its own page.
+function printCurrentOrAllTabs(isProforma) {
+  syncActiveTabFromForm();
+  if (batch.length === 0) {
+    printInvoice(isProforma);
+    return;
+  }
+  const restoreSnap = collectBatchSnapshot();
   let styles = "";
   const bodies = [];
-  withEachBatchEntry((entry, i) => {
-    const html = buildPrintableInvoiceHtml(false);
+  batch.forEach((entry) => {
+    applyBatchSnapshot(entry.snapshot);
+    const html = buildPrintableInvoiceHtml(isProforma);
     const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
     const bodyMatch = html.match(/<body>([\s\S]*?)<\/body>/);
     if (!styles && styleMatch) styles = styleMatch[1];
     bodies.push(`<div${bodies.length > 0 ? ' style="page-break-before:always;"' : ""}>${bodyMatch ? bodyMatch[1] : ""}</div>`);
   });
-  const combined = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Batch Invoices (${batch.length})</title><style>${styles}</style></head><body>${bodies.join("")}</body></html>`;
+  const activeEntry = batch.find((e) => e.id === activeTabId);
+  applyBatchSnapshot(activeEntry ? activeEntry.snapshot : restoreSnap);
+
+  const combined = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoices (${batch.length})</title><style>${styles}</style></head><body>${bodies.join("")}</body></html>`;
   const w = window.open("", "_blank");
   if (!w) { alert("Please allow pop-ups for this page to print the invoices."); return; }
   w.document.open();
@@ -3222,7 +3360,7 @@ function printAllBatch() {
   w.document.close();
   w.focus();
   setTimeout(() => { try { w.print(); } catch (e) { /* ignore */ } }, 300);
-  pulseSuccess($("btnPrintBatch"));
+  pulseSuccess($("btnPrintInvoice"));
 }
 
 
@@ -4088,16 +4226,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnRoundDown").addEventListener("click", () => applyAutoRoundOff("down"));
 
   $("btnAddItem").addEventListener("click", () => { addItemRow(); saveDraft(); });
-  $("btnGenerate").addEventListener("click", () => {
-    const errors = validateAll();
-    if (!showErrors(errors)) return;
-    const invoice = buildInvoiceJson();
-    downloadJson(invoice);
-    localStorage.setItem(DOCNO_KEY, $("DocNo").value.trim());
-    addHistoryEntry(invoice);
-    setStatus("JSON downloaded.");
-    pulseSuccess($("btnGenerate"));
-  });
+  $("btnGenerate").addEventListener("click", generateInvoices);
   $("btnPrintInvoice").addEventListener("click", showPrintChoice);
   $("btnExportData").addEventListener("click", exportDataFile);
   $("btnImportData").addEventListener("click", () => $("importDataInput").click());
@@ -4108,14 +4237,12 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("btnTypeProforma").addEventListener("click", () => setPrintChoiceType(true));
   $("btnTypeFinal").addEventListener("click", () => setPrintChoiceType(false));
-  $("btnDoPrint").addEventListener("click", () => { hidePrintChoice(); printInvoice(printChoiceIsProforma); });
+  $("btnDoPrint").addEventListener("click", () => { hidePrintChoice(); printCurrentOrAllTabs(printChoiceIsProforma); });
   $("btnDoPdf").addEventListener("click", () => { generatePdfDirect(printChoiceIsProforma); });
   $("btnPrintChoiceCancel").addEventListener("click", hidePrintChoice);
   $("btnLoadSample").addEventListener("click", () => { loadSampleInvoice(); saveDraft(); });
-  $("btnAddToBatch").addEventListener("click", addToBatch);
-  $("btnGenerateBatch").addEventListener("click", generateBatchJson);
-  $("btnPrintBatch").addEventListener("click", printAllBatch);
-  $("btnClearBatch").addEventListener("click", clearBatch);
+  $("btnClearBatch").addEventListener("click", clearAllTabs);
+  $("btnJsonSummaryClose").addEventListener("click", () => $("jsonSummaryOverlay").classList.add("hidden"));
   renderBatchBar();
   $("btnReset").addEventListener("click", () => {
     if (!confirm("Start a new invoice? This clears the buyer, items, and all other invoice details (your seller/company profile and settings stay as they are).")) return;
