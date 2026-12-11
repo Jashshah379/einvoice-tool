@@ -1035,8 +1035,8 @@ const HSN_SUGGESTIONS = [
   { value: "71023100", label: "71023100 — Natural diamond, rough/unworked" },
   { value: "71023910", label: "71023910 — Natural diamond, cut & polished" },
   { value: "71023990", label: "71023990 — Natural diamond, other worked" },
-  { value: "9120", label: "9120 — Lab-grown diamond, rough/unworked" },
-  { value: "9120", label: "9120 — Lab-grown diamond, cut & polished" }
+  { value: "71049110", label: "71049110 — Lab-grown diamond, rough/unworked" },
+  { value: "71049120", label: "71049120 — Lab-grown diamond, cut & polished" }
 ];
 const DESC_SUGGESTIONS = [
   "Cut & Polished Diamonds",
@@ -2009,7 +2009,22 @@ const SEED_BUYERS = [
   },
   {
     id: "atul_babulal_shah_huf",
-    name: "Aura Diamond (Atul Babulal Shah-HUF)",
+    name: "Atul Babulal Shah-HUF",
+    gstin: "27AAFHS1615A1ZM",
+    legalName: "Atul Babulal Shah-HUF",
+    tradeName: "",
+    pos: "27",
+    addr1: "3rd Floor, 301-B, Sanidhya Building",
+    addr2: "Walkeshwar Road, Mumbai City",
+    loc: "Mumbai",
+    pin: "400006",
+    state: "27",
+    phone: "9820052423",
+    email: ""
+  },
+  {
+    id: "aura_diamond",
+    name: "Aura Diamond",
     gstin: "27AAFHS1615A1ZM",
     legalName: "Atul Babulal Shah-HUF",
     tradeName: "AURA DIAMOND",
@@ -2021,6 +2036,51 @@ const SEED_BUYERS = [
     state: "27",
     phone: "9820052423",
     email: ""
+  },
+  {
+    id: "shree_krishna_exports",
+    name: "Shree Krishna Exports",
+    gstin: "27ABGFS7523R1ZD",
+    legalName: "Shree Krishna Exports",
+    tradeName: "",
+    pos: "27",
+    addr1: "CC-409C, 4th Floor, Bharat Diamond Bourse",
+    addr2: "Bandra Kurla Complex, Bandra East",
+    loc: "Mumbai",
+    pin: "400051",
+    state: "27",
+    phone: "02240123475",
+    email: "account@skrishna.co"
+  },
+  {
+    id: "p_hirani_exports_llp",
+    name: "P Hirani Exports LLP",
+    gstin: "27AADFP5696C1Z2",
+    legalName: "P Hirani Exports LLP",
+    tradeName: "",
+    pos: "27",
+    addr1: "406/A-Wing, INS Towers, G Block",
+    addr2: "Bandra Kurla Complex, Bandra East",
+    loc: "Mumbai",
+    pin: "400051",
+    state: "27",
+    phone: "02245184545",
+    email: "accounts@hirani.diamonds"
+  },
+  {
+    id: "shivanta_gems_llp",
+    name: "Shivanta Gems LLP",
+    gstin: "27ADJFS2026G1Z5",
+    legalName: "Shivanta Gems LLP",
+    tradeName: "",
+    pos: "27",
+    addr1: "DE-8070, Bharat Diamond Bourse",
+    addr2: "Bandra Kurla Complex, Bandra East",
+    loc: "Mumbai",
+    pin: "400051",
+    state: "27",
+    phone: "912267415566",
+    email: "shivantagemsllp@gmail.com"
   },
   {
     id: "beyond_facets_private_limited",
@@ -2193,25 +2253,34 @@ function loadBuyers() {
     if (correctedShreeHari) { list[shreeHariIdx] = { ...correctedShreeHari }; changed = true; }
   }
 
-  // "Atul Babulal Shah-HUF" (GSTIN 27AAFHS1615A1ZM) trades as "Aura Diamond"
-  // on invoices, but the record was originally saved with a blank trade name
-  // and an incomplete address. Force-correct any already-saved copy so it
-  // picks up the trade name and full address without the user re-entering it.
-  const auraIdx = list.findIndex((b) => b.id === "atul_babulal_shah_huf" &&
-    (b.tradeName !== "AURA DIAMOND" || b.addr1 !== "3rd Floor, 301-B, Sanidhya Building"));
-  if (auraIdx >= 0) {
-    const correctedAura = SEED_BUYERS.find((s) => s.id === "atul_babulal_shah_huf");
-    if (correctedAura) { list[auraIdx] = { ...correctedAura }; changed = true; }
-  }
+  // "Atul Babulal Shah-HUF" (GSTIN 27AAFHS1615A1ZM) is kept as two separate
+  // buyer entries on purpose — one plain, one trading as "Aura Diamond" — so
+  // both show up as their own picks in the buyer list even though they share
+  // a GSTIN. An earlier version merged them into one record with a blank
+  // trade name and a shorter address; force-correct any already-saved copy
+  // of either so it has the right name/trade name/address without the user
+  // re-entering it.
+  ["atul_babulal_shah_huf", "aura_diamond"].forEach((id) => {
+    const seed = SEED_BUYERS.find((s) => s.id === id);
+    if (!seed) return;
+    const idx = list.findIndex((b) => b.id === id &&
+      (b.tradeName !== seed.tradeName || b.addr1 !== seed.addr1 || b.name !== seed.name));
+    if (idx >= 0) { list[idx] = { ...seed }; changed = true; }
+  });
 
   // De-duplicate: if the same buyer (matched by GSTIN) ended up saved twice
   // under different ids — e.g. from the old "Save this buyer" button — keep
   // just one copy, preferring the built-in seed record if one of the
   // duplicates is it. Buyers with a blank GSTIN are never merged, since a
   // blank value isn't a reliable way to tell two different buyers apart.
+  // "atul_babulal_shah_huf" and "aura_diamond" are an intentional exception —
+  // the same GSTIN kept as two separate picks (plain name vs. trade name) —
+  // so they're never folded into each other here.
+  const KEEP_SEPARATE_IDS = new Set(["atul_babulal_shah_huf", "aura_diamond"]);
   const seenAt = new Map();
   const deduped = [];
   list.forEach((b) => {
+    if (KEEP_SEPARATE_IDS.has(b.id)) { deduped.push(b); return; }
     const key = (b.gstin || "").trim().toUpperCase();
     if (!key) { deduped.push(b); return; }
     if (!seenAt.has(key)) { seenAt.set(key, deduped.length); deduped.push(b); return; }
