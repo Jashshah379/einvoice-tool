@@ -1035,8 +1035,8 @@ const HSN_SUGGESTIONS = [
   { value: "71023100", label: "71023100 — Natural diamond, rough/unworked" },
   { value: "71023910", label: "71023910 — Natural diamond, cut & polished" },
   { value: "71023990", label: "71023990 — Natural diamond, other worked" },
-  { value: "71042010", label: "71042010 — Lab-grown diamond, rough/unworked" },
-  { value: "71049010", label: "71049010 — Lab-grown diamond, cut & polished" }
+  { value: "9120", label: "9120 — Lab-grown diamond, rough/unworked" },
+  { value: "9120", label: "9120 — Lab-grown diamond, cut & polished" }
 ];
 const DESC_SUGGESTIONS = [
   "Cut & Polished Diamonds",
@@ -2009,12 +2009,12 @@ const SEED_BUYERS = [
   },
   {
     id: "atul_babulal_shah_huf",
-    name: "Atul Babulal Shah-HUF",
+    name: "Aura Diamond (Atul Babulal Shah-HUF)",
     gstin: "27AAFHS1615A1ZM",
     legalName: "Atul Babulal Shah-HUF",
-    tradeName: "",
+    tradeName: "AURA DIAMOND",
     pos: "27",
-    addr1: "B-301, Sanidhya Building",
+    addr1: "3rd Floor, 301-B, Sanidhya Building",
     addr2: "Walkeshwar Road, Mumbai City",
     loc: "Mumbai",
     pin: "400006",
@@ -2191,6 +2191,17 @@ function loadBuyers() {
   if (shreeHariIdx >= 0) {
     const correctedShreeHari = SEED_BUYERS.find((s) => s.id === "shree_hari_exports");
     if (correctedShreeHari) { list[shreeHariIdx] = { ...correctedShreeHari }; changed = true; }
+  }
+
+  // "Atul Babulal Shah-HUF" (GSTIN 27AAFHS1615A1ZM) trades as "Aura Diamond"
+  // on invoices, but the record was originally saved with a blank trade name
+  // and an incomplete address. Force-correct any already-saved copy so it
+  // picks up the trade name and full address without the user re-entering it.
+  const auraIdx = list.findIndex((b) => b.id === "atul_babulal_shah_huf" &&
+    (b.tradeName !== "AURA DIAMOND" || b.addr1 !== "3rd Floor, 301-B, Sanidhya Building"));
+  if (auraIdx >= 0) {
+    const correctedAura = SEED_BUYERS.find((s) => s.id === "atul_babulal_shah_huf");
+    if (correctedAura) { list[auraIdx] = { ...correctedAura }; changed = true; }
   }
 
   // De-duplicate: if the same buyer (matched by GSTIN) ended up saved twice
@@ -3618,15 +3629,15 @@ function renderVamaInvoiceHtml(d) {
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${esc(g("DocNo"))}</title>
   <style>
-    @page { margin: 15mm 14mm; size: A4; }
+    @page { margin: 12mm 12mm; size: A4; }
     *{box-sizing:border-box;}
     html,body{height:auto;}
-    body{font-family:Verdana,Geneva,Arial,Helvetica,sans-serif;color:#111;font-size:11px;font-weight:600;margin:0;padding:16px 14px;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11px;font-weight:600;margin:0;padding:12px 12px;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
     .letterhead-space{height:190px;}
     .inv-wrap{border:1.5px solid #111;}
-    .inv-title{text-align:center;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:16px;letter-spacing:.1em;color:#111;padding:7px 0;border-bottom:2px solid #111;}
+    .inv-title{text-align:center;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:16px;letter-spacing:.1em;color:#111;padding:5px 0;border-bottom:2px solid #111;}
     .inv-topgrid{display:flex;border-bottom:1.5px solid #111;page-break-inside:avoid;}
-    .inv-topgrid > div{flex:1;min-width:0;padding:8px 16px;}
+    .inv-topgrid > div{flex:1;min-width:0;padding:6px 14px;}
     .inv-topgrid > div:first-child{border-right:1.5px solid #111;}
     .lbl{font-size:9px;font-weight:700;letter-spacing:.08em;color:#111;text-transform:uppercase;margin-bottom:3px;}
     .buyer-name{font-size:12.5px;font-weight:700;color:#111;margin-bottom:2px;}
@@ -3635,30 +3646,30 @@ function renderVamaInvoiceHtml(d) {
     .kv span:first-child{color:#111;}
     .kv span:last-child{font-weight:700;text-align:right;}
     table.items{width:100%;border-collapse:collapse;font-size:10.5px;page-break-inside:avoid;}
-    table.items th{background:#e8e8e8;color:#111;font-weight:700;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;padding:6px 8px;text-align:left;border:1px solid #333;}
-    table.items td{padding:5px 8px;border:1px solid #333;}
+    table.items th{background:#e8e8e8;color:#111;font-weight:700;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;text-align:left;border:1px solid #333;}
+    table.items td{padding:3.5px 8px;border:1px solid #333;}
     table.items tbody tr:nth-child(even){background:#f5f5f5;}
     table.items td.c{text-align:center;}
     table.items td.num, table.items th.num{text-align:right;}
     table.items .hsn{font-size:9px;color:#333;}
     .totrow td{font-weight:700;background:#e8e8e8;}
     .mid-grid{display:flex;border-top:1.5px solid #111;border-bottom:1.5px solid #111;page-break-inside:avoid;}
-    .mid-grid > div{flex:1;min-width:0;padding:8px 16px;}
+    .mid-grid > div{flex:1;min-width:0;padding:6px 14px;}
     .mid-grid > div:first-child{border-right:1.5px solid #111;}
     table.tax-mini{width:100%;table-layout:fixed;border-collapse:collapse;}
     table.tax-mini td{padding:1px 0;border:none;}
     table.tax-mini td.amt{text-align:right;font-weight:700;}
     .pay-decl-grid{display:flex;border-bottom:1.5px solid #111;page-break-inside:avoid;}
-    .pay-decl-grid > div{flex:1;min-width:0;padding:8px 16px;}
+    .pay-decl-grid > div{flex:1;min-width:0;padding:6px 14px;}
     .pay-decl-grid > div:first-child{border-right:1.5px solid #111;}
     .grand-total{text-align:right;}
     .grand-total .amt{font-size:16px;font-weight:700;color:#111;margin-top:3px;}
-    .declaration{font-size:7.5px;color:#111;line-height:1.4;padding:7px 16px;border-bottom:1.5px solid #111;page-break-inside:avoid;background:#fafafa;}
+    .declaration{font-size:7.5px;color:#111;line-height:1.35;padding:6px 14px;border-bottom:1.5px solid #111;page-break-inside:avoid;background:#fafafa;}
     .sig-row{display:flex;page-break-inside:avoid;}
-    .sig-row > div{flex:1;padding:10px 16px 8px;}
+    .sig-row > div{flex:1;padding:7px 14px 6px;}
     .sig-row > div:first-child{border-right:1.5px solid #111;color:#111;}
     .sig-block{text-align:right;}
-    .sig-line{border-top:1px solid #999;margin:45px 0 4px 30%;}
+    .sig-line{border-top:1px solid #999;margin:34px 0 4px 30%;}
     ${watermarkCss}
   </style></head><body>
     ${watermarkHtml(isProforma)}
@@ -3783,15 +3794,15 @@ function renderDivineInvoiceHtml(d) {
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${esc(g("DocNo"))}</title>
   <style>
-    @page { margin: 15mm 14mm; size: A4; }
+    @page { margin: 12mm 12mm; size: A4; }
     *{box-sizing:border-box;}
     html,body{height:auto;}
-    body{font-family:Verdana,Geneva,Arial,Helvetica,sans-serif;color:#111;font-size:11px;font-weight:600;margin:0;padding:16px 14px;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11px;font-weight:600;margin:0;padding:12px 12px;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
     .letterhead-space{height:190px;}
     .inv-wrap{border:1.5px solid #111;}
-    .inv-title{text-align:center;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:16px;letter-spacing:.1em;color:#111;padding:7px 0;border-bottom:2px solid #111;}
+    .inv-title{text-align:center;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:16px;letter-spacing:.1em;color:#111;padding:5px 0;border-bottom:2px solid #111;}
     .inv-topgrid{display:flex;border-bottom:1.5px solid #111;page-break-inside:avoid;}
-    .inv-topgrid > div{flex:1;min-width:0;padding:8px 16px;}
+    .inv-topgrid > div{flex:1;min-width:0;padding:6px 14px;}
     .inv-topgrid > div:first-child{border-right:1.5px solid #111;}
     .lbl{font-size:9px;font-weight:700;letter-spacing:.08em;color:#111;text-transform:uppercase;margin-bottom:3px;}
     .buyer-name{font-size:12.5px;font-weight:700;color:#111;margin-bottom:2px;}
@@ -3801,30 +3812,30 @@ function renderDivineInvoiceHtml(d) {
     .kv span:last-child{font-weight:700;text-align:right;}
     .kv.strong span:last-child{font-weight:700;}
     table.items{width:100%;border-collapse:collapse;font-size:10.5px;page-break-inside:avoid;}
-    table.items th{background:#e8e8e8;color:#111;font-weight:700;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;padding:6px 8px;text-align:left;border:1px solid #333;}
-    table.items td{padding:5px 8px;border:1px solid #333;}
+    table.items th{background:#e8e8e8;color:#111;font-weight:700;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;text-align:left;border:1px solid #333;}
+    table.items td{padding:3.5px 8px;border:1px solid #333;}
     table.items tbody tr:nth-child(even){background:#f5f5f5;}
     table.items td.c{text-align:center;}
     table.items td.num, table.items th.num{text-align:right;}
     table.items .hsn{font-size:9px;color:#333;}
     .mid-grid{display:flex;border-top:1.5px solid #111;border-bottom:1.5px solid #111;page-break-inside:avoid;}
-    .mid-grid > div{flex:1;min-width:0;padding:8px 16px;}
+    .mid-grid > div{flex:1;min-width:0;padding:6px 14px;}
     .mid-grid > div:first-child{border-right:1.5px solid #111;}
     table.tax-mini{width:100%;table-layout:fixed;border-collapse:collapse;}
     table.tax-mini td{padding:1px 0;border:none;}
     table.tax-mini td.amt{text-align:right;font-weight:700;}
     table.tax-mini tr.total td{font-weight:700;border-top:1px solid #999;padding-top:3px;color:#111;}
     .pay-decl-grid{display:flex;border-bottom:1.5px solid #111;page-break-inside:avoid;}
-    .pay-decl-grid > div{flex:1;min-width:0;padding:8px 16px;}
+    .pay-decl-grid > div{flex:1;min-width:0;padding:6px 14px;}
     .pay-decl-grid > div:first-child{border-right:1.5px solid #111;}
     .grand-total{text-align:right;}
     .grand-total .amt{font-size:16px;font-weight:700;color:#111;margin-top:3px;}
-    .declaration{font-size:7.5px;color:#111;line-height:1.4;padding:7px 16px;border-bottom:1.5px solid #111;page-break-inside:avoid;background:#fafafa;}
+    .declaration{font-size:7.5px;color:#111;line-height:1.35;padding:6px 14px;border-bottom:1.5px solid #111;page-break-inside:avoid;background:#fafafa;}
     .sig-row{display:flex;page-break-inside:avoid;}
-    .sig-row > div{flex:1;padding:10px 16px 8px;}
+    .sig-row > div{flex:1;padding:7px 14px 6px;}
     .sig-row > div:first-child{border-right:1.5px solid #111;color:#111;}
     .sig-block{text-align:right;}
-    .sig-line{border-top:1px solid #999;margin:45px 0 4px 30%;}
+    .sig-line{border-top:1px solid #999;margin:34px 0 4px 30%;}
     ${watermarkCss}
   </style></head><body>
     ${watermarkHtml(isProforma)}
